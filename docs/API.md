@@ -1,9 +1,9 @@
-# Sarvam API reference (as used by this add-on, version 2.0)
+# Sarvam API reference (as used by this add-on, version 2.2)
 
 All endpoints are on `https://api.sarvam.ai` and authenticate with the header
 `api-subscription-key: <YOUR_KEY>`. Checked against the Sarvam documentation
 (`https://docs.sarvam.ai/openapi/apis.json`, the model guides and the
-changelog) on 2026-11-20. The model catalogue lives in
+changelog) on 2026-12-28. No live, billed calls were made for that check. The model catalogue lives in
 `addon/globalPlugins/sarvamAI/models.py`; endpoints live in `constants.py`.
 
 > Credits: every processing endpoint consumes account credits. A valid key with
@@ -18,11 +18,13 @@ extraction (schema building).
 | Model id | Notes |
 |---|---|
 | `sarvam-105b` | Sarvam flagship, 128K context. Falls back to `/v1/chat/completions` if V2 is refused. |
-| `glm5.3-flash` | 1M context, images. Reasoning `low` / `high` only. |
-| `glm5.3` | 1M context. Reasoning `low` / `high` only. |
+| `sarvam-105b-conversations` | 32K context, for quick dialogue. No reasoning levels. |
+| `glm5.3-flash` | 1M context, images. Reasoning `low` / `high` / `max`. |
+| `glm5.3` | 1M context. Reasoning `low` / `high` / `max`. |
 | `gemma4` | Gemma 4 31B, 262K context, images. Thinks only when `reasoning_effort` is sent. |
-| `deepseekv4.1-flash-1017` (+ `-interactive`) | 1M context, images. `none` turns thinking off. |
-| `deepseekv4-pro`, `kimi-k3.1-pro`, `qwen38-27b` | Provisioned Throughput only. |
+| `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017` (+ `-interactive`) | 1M context, images. `none` / `low` / `high` / `max`; `medium` is not accepted. |
+| `qwen38-27b` | 262K context, images. Thinks by default; `none` turns it off. |
+| `deepseekv4-pro`, `kimi-k3.1-pro` | Provisioned Throughput only. |
 
 Retired: `sarvam-m`, `sarvam-30b`, `sarvam-30b-16k`, `sarvam-105b-32k`, `kimi-k3`,
 `mimo-v2.6-*`.
@@ -41,31 +43,60 @@ for "Check which models my key can use" and as the connection test.
 ## Text to speech - `POST /text-to-speech`
 
 `text` (up to 2500 characters; the add-on chunks longer text),
-`target_language_code`, `speaker`, `model` (`bulbul:v4-flash` or
-`bulbul:v3`), `pace` (0.5-2.0), `temperature` (0.01-1.0),
+`language_code`, `speaker`, `model` (`bulbul:v4-flash` or
+`bulbul:v3`), `pace` (0.5-2.0, relative to the voice's natural speed), `temperature` (0.01-1.0),
 `speech_sample_rate` (8000-48000), `output_audio_codec` (`wav` for playback;
 `mp3`, `flac`, `aac` for downloads). The response is `{"audios": ["<base64>"]}`.
 
 - `pitch`, `loudness` and `enable_preprocessing` are bulbul:v2-only and are
   rejected or ignored by v3 and v4-flash, so they are never sent.
-- `bulbul:v4-flash` has 222 persona voices named `<name>_<lang>_<purpose>`, for
-  example `ritu_hi_banking`. Its languages are hi, en, Hinglish, bn, gu, kn, mr,
-  pa, ta and te; there is no ml or od, so the add-on falls back to `bulbul:v3`
-  for those. `bulbul:v3` has 37 voices, for example `shubh` and `ritu`.
+- `bulbul:v4-flash` has 261 persona voices named `<name>_<lang>_<purpose>`, for
+  example `ritu_hi_banking`. It covers all 11 languages. Odia voice ids use the
+  tag `or`, but the `language_code` is `od-IN`. For Odia and Malayalam the
+  add-on always uses a voice recorded for that language. `bulbul:v3` has 37 voices, for example `shubh` and `ritu`.
 
 ## Speech to text
 
 - `POST /speech-to-text` (multipart, clips up to 30 s): `file`, `model`
   (`saaras:v4` default, `saaras:v3`), `language_code` (`unknown` = auto),
   `mode` (`transcribe`, `translate`, `verbatim`, `translit`, `codemix`),
-  `with_timestamps`, and `keyterms` (a JSON array, saaras:v4 only, up to 50).
+  `timestamp_granularity` (`word`, saaras:v4 only and not with `translate`, gives
+  `words[]`; `segment` gives `segments[]`; both hold `{text, start, end}`), and
+  `keyterms` (a JSON array, saaras:v4 only, up to 50).
 - Batch: `POST /speech-to-text/job/v1` with `{"job_parameters": {model,
-  language_code, mode, with_timestamps, with_diarization, num_speakers,
+  language_code, mode, timestamp_granularity, with_diarization, num_speakers,
   keyterms}}` → `upload-files` → PUT → `{job_id}/start` → `{job_id}/status`
   (`job_state` Title Case) → `download-files` with `{"job_id", "files"}`.
   Results can include `diarized_transcript.entries[]` (`speaker_id`,
   `transcript`, `start_time_seconds`, `end_time_seconds`).
+- `with_timestamps` is legacy and no longer sent.
 - The legacy `/speech-to-text-translate` (`saaras:v2.5`) is no longer used.
+
+## Dictate - `/v2/dictate`
+
+- Clip, up to 30 s and 10 MB: `POST /v2/dictate`, multipart `file`,
+  `language_code` (`auto` or a code; Odia is `or-IN`), `mode` (`transcribe`,
+  `codemix`, `translit`, `verbatim`), `style` (JSON: `preset` `clean`/`light`/
+  `none`, `rules`), `vocabulary` (JSON list of `{"word"}`), `output_rules`. Leave
+  unused parts out; empty ones are refused.
+- The response has `text`, `transcript`, `degraded` (not null = raw text) and,
+  with `output_rules`, `output.text`.
+- Longer, up to 1 hour: `POST /v2/dictate/jobs` with the same fields, poll
+  `GET /v2/dictate/jobs/{job_id}` until `job_state` is `Completed` or `Failed`,
+  read `result`, then `DELETE` the job. Every POST is billed, so it is not
+  repeated after a network error.
+
+## Voice cloning - `/voices` (beta)
+
+- `POST /voices/create`, multipart `file`, `name`, `language`, `gender` →
+  `data.voice_id`. A refused sample gives 422 with `failure_reasons`; a full
+  library gives 403 `TIER_LIMIT_REACHED`.
+- `GET /voices?limit=&offset=`, `DELETE /voices/delete/{voice_id}`.
+- `POST /voices/clone`, multipart `voice_id`, `text` (up to 1000 characters),
+  `language_code` (omitted = detected), `pace`, `output_audio_codec` →
+  `audio_b64`.
+- `POST /voices/watermark/detect`, multipart `file` (10 MB) → `data.verdict`:
+  `watermarked`, `not_detected` or `inconclusive`. Free.
 
 ## Translation
 
@@ -80,6 +111,7 @@ for "Check which models my key can use" and as the connection test.
   `GET .../{job_id}/live-status` (`job_state`, `translations[]`), call
   `POST .../{job_id}/export?lang=<code>`, poll
   `GET .../{job_id}/export/status`, and finally download from `download_url`.
+  Odia is `or-IN` on this API.
 
 ## Dubbing - `/dubbing`
 

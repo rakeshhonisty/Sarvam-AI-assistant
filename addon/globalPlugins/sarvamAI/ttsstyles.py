@@ -108,6 +108,7 @@ PURPOSE_TAGS = {
 	"character": "drama", "suspense": "drama", "romantic": "drama",
 	"latenight": "drama", "latenight_warm": "drama",
 	"companion": "companion", "assistant": "companion", "therapist": "companion",
+	"ivr": "customer",
 	"sports": "sports", "sports_energetic": "sports",
 	"numbers": "numbers",
 }
@@ -134,11 +135,14 @@ V4_LANGUAGE_TAGS = {
 	"te": ("te-IN",),
 	"gu": ("gu-IN",),
 	"bn": ("bn-IN",),
+	# Odia voice ids say "or" but the API language code is od-IN.
+	"or": ("od-IN",),
+	"ml": ("ml-IN",),
 }
 V4_LANGUAGE_LABELS = {
 	"hi": "Hindi", "en": "English", "enhi": "Hinglish", "mr": "Marathi",
 	"kn": "Kannada", "pa": "Punjabi", "ta": "Tamil", "te": "Telugu",
-	"gu": "Gujarati", "bn": "Bengali",
+	"gu": "Gujarati", "bn": "Bengali", "or": "Odia", "ml": "Malayalam",
 }
 
 # Gender of every speaker name used by either model. Assigned by this add-on
@@ -155,6 +159,13 @@ NAME_GENDER = {
 	"shalini": "Female", "shilpa": "Female", "shreya": "Female", "shruti": "Female",
 	"simran": "Female", "sophia": "Female", "suchitra": "Female", "suhani": "Female",
 	"suman": "Female", "tanya": "Female", "vandana": "Female", "zarina": "Female",
+	# Added by Sarvam in December 2026
+	"anagha": "Female", "barsha": "Female", "bindu": "Female", "hamsa": "Female",
+	"harika": "Female", "ipsita": "Female", "jyotirmayee": "Female",
+	"lavanya": "Female", "meenakshi": "Female", "mounika": "Female", "nila": "Female",
+	"nimisha": "Female", "rashmita": "Female", "sahana": "Female", "snigdha": "Female",
+	"spoorthi": "Female", "sravani": "Female", "subhashree": "Female",
+	"thenmozhi": "Female",
 	# Male
 	"aayan": "Male", "aditya": "Male", "advait": "Male", "amit": "Male",
 	"anand": "Male", "aravind": "Male", "arnab": "Male", "aryaman": "Male",
@@ -168,9 +179,15 @@ NAME_GENDER = {
 	"sarang": "Male", "shubh": "Male", "soham": "Male", "sumit": "Male",
 	"sunny": "Male", "tarun": "Male", "vaibhav": "Male", "varun": "Male",
 	"vijay": "Male", "vipul": "Male",
+	# Added by Sarvam in December 2026
+	"arun": "Male", "ashis": "Male", "charan": "Male", "chiranjeevi": "Male",
+	"darshan": "Male", "debasish": "Male", "ilango": "Male", "manas": "Male",
+	"manjunath": "Male", "midhun": "Male", "niranjan": "Male", "prajwal": "Male",
+	"prasanta": "Male", "raviteja": "Male", "senthil": "Male", "soumya": "Male",
+	"sreejith": "Male", "srinath": "Male", "venkat": "Male", "yashas": "Male",
 }
 
-# --- bulbul:v4-flash persona voices (222, from Sarvam's Voices page) ---------
+# --- bulbul:v4-flash persona voices (261, from Sarvam's Voices page) ---------
 V4_VOICE_IDS = (
 	# Hindi (116)
 	"aayan_hi_conversational", "amit_hi_conversational", "ashutosh_hi_conversational",
@@ -236,21 +253,36 @@ V4_VOICE_IDS = (
 	"ishita_mr_conversational", "mrunal_mr_narration", "neha_mr_narration",
 	"nilesh_mr_conversation", "ritu_mr_insurance", "ritu_mr_narration",
 	"rupali_mr_stories", "soham_mr_narration", "mukul_mr_stories",
-	# Kannada (4)
+	# Kannada (11)
 	"chaitra_kn_conversation", "chaitra_kn_narration", "chetan_kn_conversation",
-	"suchitra_kn_narration",
+	"suchitra_kn_narration", "darshan_kn_customer", "hamsa_kn_narration",
+	"manjunath_kn_ivr", "prajwal_kn_narration", "sahana_kn_customer",
+	"spoorthi_kn_customer", "yashas_kn_sales",
 	# Punjabi (4)
 	"anand_pa_conversation", "anand_pa_customer", "harpreet_pa_narration",
 	"jaspal_pa_banking",
-	# Tamil (4)
+	# Tamil (10)
 	"aravind_ta_ads", "aravind_ta_suspense", "gokul_ta_narration", "vijay_ta_narration",
-	# Telugu (4)
+	"arun_ta_customer", "ilango_ta_customer", "meenakshi_ta_narration",
+	"nila_ta_customer", "senthil_ta_documentary", "thenmozhi_ta_customer",
+	# Telugu (14)
 	"kavitha_te_conversation", "kavitha_te_narration", "pooja_te_conversation",
-	"tarun_te_narration",
+	"tarun_te_narration", "bindu_te_customer", "charan_te_companion",
+	"chiranjeevi_te_stories", "harika_te_stories_dramatic", "lavanya_te_narration",
+	"mounika_te_narration", "raviteja_te_narration", "sravani_te_companion",
+	"srinath_te_customer", "venkat_te_narration",
 	# Gujarati (3)
 	"bhavik_gu_conversation", "pooja_gu_conversational", "pooja_gu_customer",
 	# Bengali (3)
 	"arnab_bn_conversation", "roopa_bn_conversational", "bimal_bn_suspense",
+	# Odia (12)
+	"ashis_or_customer", "barsha_or_stories", "debasish_or_narration",
+	"ipsita_or_customer", "jyotirmayee_or_edtech", "manas_or_customer",
+	"niranjan_or_companion", "prasanta_or_documentary", "rashmita_or_companion",
+	"snigdha_or_customer", "soumya_or_stories", "subhashree_or_customer",
+	# Malayalam (4)
+	"anagha_ml_companion", "midhun_ml_companion", "nimisha_ml_companion",
+	"sreejith_ml_customer",
 )
 V4_DEFAULT_SPEAKER = "shubh_enhi_ads"
 
@@ -407,6 +439,22 @@ def purposes_available(model, gender=None, language=None):
 		if n:
 			out.append((key, label, n))
 	return out
+
+
+def native_v4_voice(voice_id, language):
+	"""The voice to use when ``voice_id`` should read ``language``.
+
+	Bulbul v4 Flash covers Odia and Malayalam through voices recorded for them
+	(December 2026). When one of those languages meets a voice recorded for
+	another language, pick the closest voice made for it: same gender first,
+	then the same purpose. Any other combination keeps the chosen voice.
+	"""
+	if language not in ("od-IN", "ml-IN") or language in (languages_of(voice_id) or ()):
+		return voice_id
+	purposes = purposes_of(voice_id)
+	names = voices_for(gender_of(voice_id), purposes[0] if purposes else None,
+		model=MODEL_V4, language=language)
+	return names[0] if names else voice_id
 
 
 def best_v3_voice(gender=None, style=None):

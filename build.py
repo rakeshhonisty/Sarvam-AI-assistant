@@ -46,6 +46,8 @@ def generate_manifest():
 		'license = %s' % INFO["addon_license"],
 		'licenseURL = %s' % INFO["addon_licenseURL"],
 	]
+	if INFO.get("addon_changelog"):
+		lines.append('changelog = "%s"' % INFO["addon_changelog"].replace('"', "'"))
 	if INFO.get("addon_updateChannel"):
 		lines.append('updateChannel = %s' % INFO["addon_updateChannel"])
 	with open(manifest, "w", encoding="utf-8") as f:

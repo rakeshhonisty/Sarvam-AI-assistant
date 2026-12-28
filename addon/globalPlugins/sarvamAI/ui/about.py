@@ -19,7 +19,7 @@ def _version():
 				return addon.version
 	except Exception:
 		pass
-	return "2.0"
+	return constants.ADDON_VERSION
 
 
 def about_text():
@@ -28,6 +28,7 @@ def about_text():
 		"Version: {version}\n\n"
 		"An accessible interface to the Sarvam AI platform: text to speech with "
 		"Bulbul v4 Flash persona voices, speech to text with Saaras v4, "
+		"Dictate for ready-to-send text, voice cloning, "
 		"translation of text and whole documents, transliteration, language "
 		"detection, Sarvam Document AI, the AI Workforce and the Sarvam Agent, "
 		"dubbing of video and audio into Indian languages, AI vision for images "

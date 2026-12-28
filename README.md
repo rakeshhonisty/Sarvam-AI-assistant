@@ -33,11 +33,26 @@ Indian-language accessibility community in particular.
 - **Free and open source (GPL v2).** No lock-in; you bring your own Sarvam API
   key.
 
+## What's new in 2.2
+
+- **Dictate.** Speak, and get clean text that is ready to send, or an email, a
+  to-do list, a summary or meeting minutes. With a key you assign, dictate
+  straight into any edit field.
+- **My voices.** Clone a voice, with permission, from a 10 to 15 second sample
+  and have it read text in 12 languages. Check whether an audio file was made
+  with Sarvam voice cloning.
+- **39 new Bulbul v4 Flash voices**, including the first for **Odia and
+  Malayalam**.
+- **Word-timed subtitles** from Saaras v4.
+- **DeepSeek V4.1 Flash 1214, Sarvam 105B Conversations and Qwen 3.8** in Model
+  switching.
+- Whole-document translation to and from Odia works again.
+
 ## What's new in 2.0 ("sarvamAI-2.0")
 
 - **New and open models, plus Model switching.** Sarvam 105B, plus Sarvam's hosted
-  open models: GLM 5.3 and GLM 5.3 Flash, Gemma 4, DeepSeek V4.1 Flash, and
-  (with Provisioned Throughput) DeepSeek V4 Pro, Kimi K3.1 Pro and Qwen 3.8.
+  open models: GLM 5.3 and GLM 5.3 Flash, Gemma 4, DeepSeek V4.1 Flash, Qwen 3.8, and
+  (with Provisioned Throughput) DeepSeek V4 Pro and Kimi K3.1 Pro.
   Bulbul v4 Flash voices and Saaras v4 speech recognition. One **Model
   switching** window chooses the model for every feature and says what each
   one can do.
@@ -64,14 +79,18 @@ See the [CHANGELOG](CHANGELOG.md) for the full list.
   Purpose (nature of work) → Voice**. Purposes include news, narration and
   audiobooks, customer support and banking, education and children, ads and
   social media, devotional, drama, companion, sports and more. Both
-  **Bulbul v4 Flash** (222 persona voices) and **Bulbul v3** (37 voices) use
-  this classification. Malayalam and Odia switch to v3 automatically. Speed
+  **Bulbul v4 Flash** (261 persona voices) and **Bulbul v3** (37 voices) use
+  this classification. Speed
   and Expression sliders. **Listen**, then **Download** as MP3, WAV, FLAC or AAC.
 - **Speech to Text (Saaras v4)**: transcribe a file or the microphone. Output
   in the spoken language, English, verbatim, romanised or code-mixed.
   **Key terms** help it spell names correctly. It can **separate speakers** and
   add **timings** for SRT subtitles. Long audio (up to 2 hours) uses the batch
   API automatically.
+- **Dictate**: finished text instead of a raw transcript, from the microphone or
+  a recording of up to 1 hour, as text, bullets, an email, a to-do list, a
+  summary or minutes, with your names spelled your way.
+- **My voices**: save cloned voices, speak with them, and save MP3 or WAV.
 - **Translation, Transliteration and Language detection**: one dialog with an
   **Operation** list. Upload any file to translate its text, or **translate a
   whole document and keep its format**. **Sarvam-Translate** covers all 22
@@ -94,7 +113,7 @@ See the [CHANGELOG](CHANGELOG.md) for the full list.
 
 ## Requirements
 
-- NVDA 2021.1 or later (tested up to 2026.1).
+- NVDA 2021.1 or later (tested up to 2026.3.3).
 - Windows 10 / 11.
 - A Sarvam AI API key – press **Generate API key** in the add-on's settings, or
   get one from the [Sarvam dashboard](https://dashboard.sarvam.ai/). Note that
@@ -129,6 +148,8 @@ Everything is reachable from **Tools → Sarvam AI** in the NVDA menu:
 |-----------|--------------|
 | Text to Speech… | Synthesise, play and download speech (voice classification by gender, purpose, language). |
 | Speech to Text… | Transcribe a file or the microphone; speakers, timings, key terms. |
+| Dictate… | Speech to clean, ready-to-send text, emails, lists, summaries or minutes. |
+| My voices… | Clone a voice with permission, speak with it, check audio for cloning. |
 | Translate… / Transliterate… / Detect language… | Text tools, plus whole-document translation that keeps the format. |
 | Documents and OCR… | Sarvam Document AI: read documents, or extract data to Excel/CSV/JSON. |
 | AI Workforce… | Assistant, summary, analysis, content, Q&A, with any model. |
@@ -149,9 +170,12 @@ bound by default, and NVDA itself does not use it. Every other command is
 unbound so nothing clashes with NVDA (an earlier default clashed with NVDA's
 sound-split command). Change NVDA+Alt+A or assign your own keys in
 **NVDA → Preferences → Input Gestures → Sarvam AI** — for example "Opens the
-Sarvam AI menu", or go straight to Text to Speech, Speech to Text, Translate,
+Sarvam AI menu", or go straight to Text to Speech, Speech to Text, Dictate, My voices, Translate,
 OCR, AI Workforce, the Agent, Dubbing, Model switching, "Describe the current window",
 "Describe the whole screen" or "Switch to the next chat model".
+
+To dictate in any edit field, assign a key to "Starts or stops Sarvam dictation
+and types the finished text where you are".
 
 Inside any Sarvam AI window, **Escape closes it** — even from inside a text box.
 
@@ -190,6 +214,10 @@ network calls run on background threads so NVDA never freezes.
   for processing (including Sarvam Document AI). The screen is captured and
   sent only when you run "Describe the screen". Nothing is sent anywhere else,
   and the add-on itself collects no data.
+- A voice saved in My voices is stored in your Sarvam account until you delete
+  it, and everyone in your Sarvam workspace can use it. Only clone a voice with
+  the speaker's permission. Long dictations are deleted from Sarvam as soon as
+  the add-on has the result.
 - Open models (GLM, Gemma, DeepSeek, Kimi, Qwen) are hosted by Sarvam on its
   India-based inference platform; your requests go to Sarvam, as with Sarvam
   105B.

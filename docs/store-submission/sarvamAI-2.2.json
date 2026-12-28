@@ -1,0 +1,30 @@
+{
+	"addonId": "sarvamAI",
+	"displayName": "Sarvam AI assistant",
+	"URL": "https://github.com/rakeshhonisty/Sarvam-AI-assistant/releases/download/v2.2/sarvamAI-2.2.nvda-addon",
+	"description": "Accessible NVDA add-on for the Sarvam AI platform, built for blind and visually-impaired users: Bulbul v4 Flash persona voices chosen by gender, purpose and language; Saaras v4 speech to text with key terms, speaker separation and word-timed subtitles; Dictate, which turns speech into clean, ready-to-send text, emails, summaries or meeting minutes, wherever you are typing; voice cloning in 12 languages; translation of text and of whole PDF, Word, Excel and PowerPoint files in their own format; Sarvam Document AI OCR and data extraction to Excel or CSV in 23 languages; the AI Workforce and a tool-using Sarvam Agent; dubbing of video and audio into 12 Indian languages with voice cloning; AI vision to describe images and the screen (NVDA+Alt+A); and model switching between Sarvam 105B and Sarvam's open models (GLM 5.3, Gemma 4, DeepSeek V4.1 Flash, Qwen 3.8 and more). Upload almost any file and download results as Word, Markdown, HTML, RTF, Excel, CSV, JSON, text or audio. Fully keyboard accessible.",
+	"sha256": "ff2769af62d85fff562de9a583f7ae912d2a32d0b36bea6a96d4b27bce56cbaa",
+	"addonVersionName": "2.2",
+	"addonVersionNumber": {
+		"major": 2,
+		"minor": 2,
+		"patch": 0
+	},
+	"minNVDAVersion": {
+		"major": 2021,
+		"minor": 1,
+		"patch": 0
+	},
+	"lastTestedVersion": {
+		"major": 2026,
+		"minor": 3,
+		"patch": 3
+	},
+	"channel": "stable",
+	"publisher": "Rakesh Honisty",
+	"sourceURL": "https://github.com/rakeshhonisty/Sarvam-AI-assistant",
+	"license": "GPL v2",
+	"homepage": "https://github.com/rakeshhonisty/Sarvam-AI-assistant",
+	"changelog": "New in 2.2: Dictate turns speech into clean, ready-to-send text in any edit field; My voices clones a voice, with permission, and speaks 12 languages; 39 new Bulbul v4 Flash voices, including the first for Odia and Malayalam; word-timed subtitles; DeepSeek V4.1 Flash 1214 and Qwen 3.8; fixes for translating documents to and from Odia. New in 2.1: dubbing of video and audio into 12 languages; NVDA+Alt+A describes the current window. New in 2.0: Bulbul v4 Flash voices, Saaras v4 speech recognition, model switching, the Sarvam Agent, AI vision, Sarvam Document AI, whole-document translation, data extraction to Excel, and downloads in many formats.",
+	"licenseURL": "https://www.gnu.org/licenses/gpl-2.0.html"
+}

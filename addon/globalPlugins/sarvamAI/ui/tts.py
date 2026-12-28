@@ -17,8 +17,8 @@ voices speak every language. The same Gender + Purpose classification picks
 voices on both models. Tune Speed and Expression, press Convert, then Listen
 or Download in MP3, WAV, FLAC or AAC.
 
-Malayalam and Odia are not covered by Bulbul v4 Flash; the add-on switches to
-the closest Bulbul v3 voice automatically and says so.
+Odia and Malayalam have their own Bulbul v4 Flash voices; if another voice is
+chosen for them, the closest native voice is used and the dialog says so.
 """
 
 import os
@@ -99,8 +99,8 @@ class TextToSpeechDialog(wx.Dialog):
 		# 4) Sliders (each names itself so NVDA announces its purpose).
 		self.speedCtrl = self._slider(
 			helper,
-			# Translators: speed slider. 100 is normal speed.
-			_("Speech s&peed in percent, 50 is slowest and 200 is fastest:"),
+			# Translators: speed slider. 100 is the natural speed of the voice.
+			_("Speech s&peed in percent, 100 is the voice's natural speed (50 to 200):"),
 			50, 200, int(float(conf.get("pace") or 1.0) * 100),
 			_("Speech speed in percent"))
 		self.expressionCtrl = self._slider(

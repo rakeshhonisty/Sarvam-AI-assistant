@@ -29,6 +29,16 @@ def report(message):
 		pass
 
 
+def beep(start):
+	"""A short tone for recording: high when it starts, low when it stops.
+	Speech is not used because the microphone would record it."""
+	try:
+		import tones
+		tones.beep(880 if start else 440, 100)
+	except Exception:
+		pass
+
+
 def make_closeable(dialog, cleanup=None):
 	"""Guarantee a dialog can always be exited.
 

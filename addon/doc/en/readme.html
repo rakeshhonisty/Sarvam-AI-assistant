@@ -14,7 +14,7 @@ th, td { border: 1px solid #ccc; padding: .4em .6em; text-align: left; }
 </style>
 </head>
 <body>
-<h1>Sarvam AI assistant for NVDA, version 2.1</h1>
+<h1>Sarvam AI assistant for NVDA, version 2.2</h1>
 <p><strong>Purpose:</strong> Sarvam AI assistant lets you use the Sarvam AI
 platform from NVDA, by keyboard and screen reader. It covers speech, languages,
 documents, AI reasoning, an agent that does work for you, and AI vision.</p>
@@ -26,6 +26,21 @@ under <em>Preferences &rarr; Input Gestures &rarr; Sarvam AI</em>. Settings are
 in that menu and under NVDA <em>Preferences &rarr; Settings &rarr; Sarvam AI</em>.</p>
 </div>
 
+<h2>What is new in 2.2</h2>
+<ul>
+<li><strong>Dictate</strong>: speak, and get clean text that is ready to send, or
+an email, a list, a summary or meeting minutes. It can also type into any edit
+field.</li>
+<li><strong>My voices</strong>: clone a voice, with permission, and have it read
+text in 12 languages.</li>
+<li><strong>39 new Bulbul v4 Flash voices</strong>, including the first for Odia
+and Malayalam.</li>
+<li><strong>Better subtitles</strong>, timed word by word.</li>
+<li>New models: DeepSeek V4.1 Flash 1214, Sarvam 105B Conversations and Qwen
+3.8.</li>
+<li>Translating whole documents to and from Odia works again.</li>
+</ul>
+
 <h2>What is new in 2.1</h2>
 <ul>
 <li><strong>Dubbing</strong>: dub a video or audio file into 12 Indian languages,
@@ -36,8 +51,8 @@ keeping the original voices.</li>
 <h2>What is new in 2.0</h2>
 <ul>
 <li><strong>Model switching</strong> for every feature. Sarvam 105B plus Sarvam's
-hosted open models: GLM 5.3, GLM 5.3 Flash, Gemma 4, DeepSeek V4.1 Flash, and
-(with Provisioned Throughput) DeepSeek V4 Pro, Kimi K3.1 Pro and Qwen 3.8.</li>
+hosted open models: GLM 5.3, GLM 5.3 Flash, Gemma 4, DeepSeek V4.1 Flash, Qwen 3.8,
+and (with Provisioned Throughput) DeepSeek V4 Pro and Kimi K3.1 Pro.</li>
 <li><strong>Bulbul v4 Flash</strong> persona voices, chosen by language, gender and
 purpose; <strong>Saaras v4</strong> speech recognition.</li>
 <li><strong>Sarvam Agent</strong>, which does multi-step work for you.</li>
@@ -76,11 +91,12 @@ anywhere and announces it.</p>
 document works, and PDFs, scans and audio are converted to text first. Then
 choose a voice in steps. Each step narrows the next one:</p>
 <ol>
-<li><strong>Voice model</strong>: Bulbul v4 Flash (222 persona voices) or
+<li><strong>Voice model</strong>: Bulbul v4 Flash (261 persona voices) or
 Bulbul v3 (37 voices that speak every language).</li>
 <li><strong>Language</strong>: Auto detect, or a language. Bulbul v4 Flash
-personas are recorded per language. Malayalam and Odia use Bulbul v3, and the
-add-on switches to it automatically and says so.</li>
+personas are recorded per language. If you choose Odia or Malayalam with a voice
+made for another language, the add-on uses the closest Odia or Malayalam voice
+and says so.</li>
 <li><strong>Gender</strong>: Female or Male.</li>
 <li><strong>Purpose (nature of work)</strong>: Conversational; Narration, stories
 and audiobooks; News and documentary; Customer support, banking and business;
@@ -91,7 +107,8 @@ sets suitable speed and expression.</li>
 <li><strong>Voice</strong>: read as, for example, "Ritu - Hindi - Banking
 (female)".</li>
 </ol>
-<p>Adjust <strong>Speech speed</strong> and <strong>Expression</strong> if you
+<p>A speed of 100 percent is the natural speed of the voice.
+Adjust <strong>Speech speed</strong> and <strong>Expression</strong> if you
 like, then press <strong>Convert</strong>. Then use <strong>Listen</strong>, or
 choose a <strong>Download format</strong> (MP3, WAV, FLAC or AAC) and press
 <strong>Download audio</strong>.</p>
@@ -116,6 +133,54 @@ the English words stay in English, for example <em>"&#3240;&#3262;&#3240;&#3265;
 &#3234;&#3202;&#3238;&#3265; office &#3223;&#3270; &#3257;&#3275;&#3223;&#3244;&#3270;&#3221;&#3265;
 because I have a meeting."</em></p>
 </div>
+
+<h2>Dictate</h2>
+<p>Speech to Text writes down what you said. Dictate writes what you meant: it
+drops "um", repeats and false starts, and keeps the corrected version. For
+example, "Um, let's meet on Tuesday, no sorry, Wednesday" becomes "Let's meet on
+Wednesday."</p>
+<ol>
+<li>Press <strong>Start recording</strong>, speak, and press <strong>Stop
+recording</strong>. A high tone means recording has started, and a low tone means
+it has stopped. Or press <strong>Choose audio file</strong>, for a recording of
+up to 1 hour and 95 MB.</li>
+<li>Choose the <strong>Spoken language</strong>. Choosing it gives better results
+than Auto detect.</li>
+<li>Choose <strong>Write it as</strong>: text as spoken, bulleted list, translated
+into English, email, to-do list, summary, meeting minutes, or your own
+instruction.</li>
+<li>Optionally choose the <strong>Script</strong>, how much to <strong>Tidy
+up</strong>, and <strong>Names to spell my way</strong>.</li>
+<li>Press <strong>Create text</strong>. You can edit the finished text, and
+<strong>What was heard</strong> shows the original words. Check anything
+important before you send it.</li>
+</ol>
+<p><strong>Dictate anywhere:</strong> in <em>Input Gestures &rarr; Sarvam
+AI</em>, assign a key to "Starts or stops Sarvam dictation and types the finished
+text where you are". In any edit field, press the key, speak after the high tone,
+and press the key again. The text is typed there and read to you. It uses the
+language, script, tidy up and names you last used in the Dictate window. The text
+is also left on the clipboard, replacing what was there. If you move to another
+place while Sarvam is working, the text is only put on the clipboard.</p>
+
+<h2>My voices (voice cloning)</h2>
+<div class="note">
+<p>Only clone your own voice, or a voice whose owner has given you permission.
+The add-on asks you to confirm this for every voice.</p>
+</div>
+<p><strong>To save a voice</strong>, record or choose a sample: 10 to 15 seconds of
+one person speaking clearly in a quiet place (WAV, MP3, FLAC, Opus or AAC). Type
+a name, choose the language of the sample, check the permission box and press
+<strong>Create voice</strong>. If Sarvam refuses the sample, the add-on reads out
+the reason.</p>
+<p><strong>To use a voice</strong>, choose it under <strong>Saved voices</strong>,
+type the text and press <strong>Speak</strong>, or <strong>Save as audio
+file</strong> for MP3 or WAV. A voice can speak 12 languages, whatever the
+language of its sample. Voices are kept in your Sarvam account, where everyone in
+your workspace can use them, until you press <strong>Delete voice</strong>.</p>
+<p><strong>Check an audio file for cloning</strong> tells you whether a clip carries
+the watermark of Sarvam voice cloning. It cannot recognise other cloning
+tools.</p>
 
 <h2>Translate, Transliterate, Detect language</h2>
 <p>Enter text, or press <strong>Upload file</strong> to read the text of any
@@ -219,7 +284,7 @@ Word, HTML and Excel. The add-on remembers the format you used last.</p>
 <p><kbd>NVDA+Alt+A</kbd> describes the current window with AI vision. It is the
 only shortcut assigned by default, and NVDA itself does not use it. Change it,
 or assign your own keys, in <em>NVDA &rarr; Preferences &rarr; Input Gestures
-&rarr; Sarvam AI</em>, for example for the Sarvam AI menu, Dubbing, Text to Speech,
+&rarr; Sarvam AI</em>, for example for the Sarvam AI menu, Dictate, My voices, Dubbing, Text to Speech,
 Speech to Text, Translate, OCR, AI Workforce, the Agent, Model switching,
 describing the window or the whole screen, or switching to the next chat model.
 Inside any Sarvam AI window, <kbd>Escape</kbd> closes it, even from inside a
@@ -238,7 +303,9 @@ text box.</p>
 </table>
 
 <h2>Privacy</h2>
-<p>Your API key is stored obfuscated in NVDA's configuration. The text, audio,
+<p>Voices you save in My voices stay in your Sarvam account until you delete them.
+Long dictations are deleted from Sarvam as soon as the add-on has the result.
+Your API key is stored obfuscated in NVDA's configuration. The text, audio,
 images and documents you process are sent to Sarvam for processing. The screen
 is captured only when you ask for a description. Open models are hosted by
 Sarvam, so those requests also go only to Sarvam.</p>
@@ -255,7 +322,7 @@ Access. You need your own Sarvam API key, with credits, to use the online
 features.</p>
 
 <h2>Version and changelog</h2>
-<p>Version 2.1. See the
+<p>Version 2.2. See the
 <a href="https://github.com/rakeshhonisty/Sarvam-AI-assistant/blob/main/CHANGELOG.md">CHANGELOG</a>
 for the list of changes.</p>
 

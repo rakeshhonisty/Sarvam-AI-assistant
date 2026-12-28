@@ -16,7 +16,7 @@ Design goals:
 * **Cancellable & timeout-bounded**, so the UI never blocks NVDA.
 * **Graceful fallbacks** where Sarvam has both a current and a legacy API
   (Document AI -> legacy digitization, chat V2 -> V1 for Sarvam 105B,
-  bulbul:v4-flash -> bulbul:v3 for languages v4 does not cover).
+  bulbul:v4-flash -> bulbul:v3 for a language v4 does not cover).
 """
 
 import json
@@ -38,7 +38,8 @@ from . import ttsstyles
 
 addonHandler.initTranslation()
 
-_USER_AGENT = "SarvamAI-NVDA-Addon/2.0 (+https://github.com/rakeshhonisty/Sarvam-AI-assistant)"
+_USER_AGENT = "SarvamAI-NVDA-Addon/%s (+https://github.com/rakeshhonisty/Sarvam-AI-assistant)" % (
+	constants.ADDON_VERSION)
 
 # MIME types for uploads.
 _MIME = {
@@ -178,8 +179,14 @@ class SarvamClient:
 		handlers.append(urllib.request.HTTPSHandler(context=ctx))
 		return urllib.request.build_opener(*handlers)
 
-	def _request(self, method, path, headers=None, data=None, cancel=None, expect_json=True):
-		"""Perform one HTTP request with retry/backoff and error mapping."""
+	def _request(self, method, path, headers=None, data=None, cancel=None, expect_json=True,
+			resend=True):
+		"""Perform one HTTP request with retry/backoff and error mapping.
+
+		``resend=False`` is for requests that create something billable: if the
+		connection drops, Sarvam may already have accepted the request, so it is
+		not sent a second time.
+		"""
 		url = path if path.startswith("http") else self._base() + path
 		hdrs = {
 			constants.AUTH_HEADER: self._key(),
@@ -210,7 +217,9 @@ class SarvamClient:
 				payload = _safe_json(body)
 				err = errors.error_from_status(e.code, payload)
 				logger.warning("HTTP %s on %s: %s" % (e.code, path, err.message))
-				if err.retryable and attempt < attempts - 1:
+				# 429 and 503 mean the request was not accepted, so they are always
+				# safe to repeat.
+				if err.retryable and attempt < attempts - 1 and (resend or e.code in (429, 503)):
 					last_err = err
 					_backoff(attempt, getattr(err, "retry_after", None))
 					continue
@@ -222,7 +231,7 @@ class SarvamClient:
 				err = errors.NetworkError(
 					_("Could not reach Sarvam. Check your internet connection. ({reason})").format(reason=reason))
 				logger.warning("Network error on %s: %s" % (path, reason))
-				if attempt < attempts - 1:
+				if resend and attempt < attempts - 1:
 					last_err = err
 					_backoff(attempt, None)
 					continue
@@ -241,10 +250,10 @@ class SarvamClient:
 			hdrs.update(headers)
 		return self._request("POST", path, headers=hdrs, data=data, cancel=cancel)
 
-	def _post_multipart(self, path, fields, files, cancel=None):
+	def _post_multipart(self, path, fields, files, cancel=None, resend=True):
 		ctype, body = _multipart_encode(fields, files)
 		return self._request(
-			"POST", path, headers={"Content-Type": ctype}, data=body, cancel=cancel)
+			"POST", path, headers={"Content-Type": ctype}, data=body, cancel=cancel, resend=resend)
 
 	# -- diagnostics --------------------------------------------------------
 	def list_models(self, cancel=None):
@@ -274,9 +283,10 @@ class SarvamClient:
 		synthesised at once); WAV segments are re-framed into one valid WAV,
 		other codecs are concatenated.
 
-		bulbul:v4-flash does not cover Malayalam or Odia. For those the request
-		automatically switches to bulbul:v3 with the closest matching voice of
-		the same gender and purpose, and ``self.last_tts_note`` explains it.
+		bulbul:v4-flash reads Odia and Malayalam with voices made for them. If
+		another voice was chosen, the closest one for that language (same gender
+		and purpose) is used and ``self.last_tts_note`` says so. A language v4
+		does not cover at all falls back to bulbul:v3 in the same way.
 		"""
 		self.last_tts_note = None
 		model = model or models.DEFAULT_TTS_MODEL
@@ -294,6 +304,13 @@ class SarvamClient:
 				lang=constants.language_name(language_code), voice=new_speaker.capitalize())
 			logger.info(self.last_tts_note)
 			model, speaker = ttsstyles.MODEL_V3, new_speaker
+		elif model == ttsstyles.MODEL_V4:
+			native = ttsstyles.native_v4_voice(speaker, language_code)
+			if native != speaker:
+				speaker = native
+				self.last_tts_note = _("The {lang} voice {voice} was used.").format(
+					lang=constants.language_name(language_code), voice=ttsstyles.voice_label(native))
+				logger.info(self.last_tts_note)
 		codec = (output_audio_codec or "wav").lower()
 		chunks = _chunk_text(text, models.tts_info(model)["max_chars"])
 		total = len(chunks)
@@ -306,7 +323,7 @@ class SarvamClient:
 				cancel.check()
 			payload = {
 				"text": chunk,
-				"target_language_code": language_code,
+				"language_code": language_code,
 				"speaker": speaker,
 				"model": model,
 				"output_audio_codec": codec,
@@ -357,7 +374,7 @@ class SarvamClient:
 		if mode:
 			fields["mode"] = mode
 		if with_timestamps:
-			fields["with_timestamps"] = "true"
+			fields["timestamp_granularity"] = _granularity(model, mode)
 		terms = _clean_keyterms(keyterms)
 		if terms and models.stt_supports_keyterms(model):
 			fields["keyterms"] = json.dumps(terms, ensure_ascii=False)
@@ -404,7 +421,7 @@ class SarvamClient:
 		logger.info("Using batch transcription (%d bytes, diarization=%s)." % (size, diarization))
 		return self.speech_to_text_batch(
 			audio_path, language_code=language_code, model=model, mode=mode,
-			keyterms=keyterms, with_timestamps=with_timestamps or diarization,
+			keyterms=keyterms, with_timestamps=with_timestamps,
 			diarization=diarization, num_speakers=num_speakers,
 			cancel=cancel, progress=progress)
 
@@ -428,7 +445,7 @@ class SarvamClient:
 		if mode:
 			params["mode"] = mode
 		if with_timestamps:
-			params["with_timestamps"] = True
+			params["timestamp_granularity"] = _granularity(model, mode)
 		if diarization:
 			params["with_diarization"] = True
 			if num_speakers:
@@ -593,8 +610,9 @@ class SarvamClient:
 		if max_tokens:
 			payload["max_tokens"] = int(max_tokens)
 		effort = models.normalise_effort(model, reasoning_effort) if reasoning_effort else None
-		if effort and not (effort == "none" and model == "gemma4"):
-			# Gemma 4 thinks only when asked; "off" is expressed by omission.
+		if effort and not models.effort_is_implicit(model, effort):
+			# Some levels are what the model does by itself and are not accepted
+			# as a value, for example "off" on Gemma 4.
 			payload["reasoning_effort"] = effort
 		if tools:
 			payload["tools"] = tools
@@ -947,6 +965,9 @@ class SarvamClient:
 		src = source_language_code
 		if not src or src in (constants.AUTO_DETECT, "unknown"):
 			src = "en-IN"
+		# This API takes or-IN for Odia and rejects od-IN.
+		src = constants.to_or_language(src)
+		targets = [constants.to_or_language(t) for t in targets]
 		body = {
 			"source_language_code": src,
 			"target_language_codes": targets[:12],
@@ -1105,6 +1126,166 @@ class SarvamClient:
 		return saved
 
 
+	# -- dictate ------------------------------------------------------------
+	def dictate(self, audio_path, language=None, mode="transcribe", preset="clean",
+			rules=None, output_rules=None, vocabulary=None, context=None,
+			cancel=None, progress=None, poll_interval=5.0, max_wait=6 * 3600):
+		"""Turn speech into finished text (Sarvam Dictate).
+
+		* ``mode`` - script of the text (transcribe, codemix, translit, verbatim).
+		* ``preset`` - how much to tidy up (clean, light, none).
+		* ``rules`` - layout instructions, such as bullets or "translate to English".
+		* ``output_rules`` - asks for something made from the whole recording,
+		  such as a summary or an email.
+		* ``vocabulary`` - names to spell correctly, a list or comma separated.
+
+		A clip of up to 30 seconds is answered at once; a longer recording, up
+		to 1 hour, runs as a job which is deleted from Sarvam afterwards.
+		Returns ``{"text", "transcript", "language_code", "raw"}``. ``raw`` is
+		True when Sarvam could not finish the text and returned it as heard.
+		"""
+		size = os.path.getsize(audio_path)
+		if not size:
+			raise errors.InvalidRequestError(_("The recording is empty."))
+		if size > constants.DICTATE_JOB_MAX_BYTES:
+			raise errors.InvalidRequestError(_(
+				"This file is too large for Dictate (95 MB at most). Save it as MP3 or "
+				"M4A, or split it, and try again."))
+		fields = {
+			"language_code": constants.to_or_language(language or constants.AUTO_DETECT),
+			"mode": mode or "transcribe",
+		}
+		style = {}
+		if preset:
+			style["preset"] = preset
+		if rules and rules.strip():
+			style["rules"] = rules.strip()[:2000]
+		if style:
+			fields["style"] = json.dumps(style, ensure_ascii=False)
+		words = _vocabulary(vocabulary)
+		if words:
+			fields["vocabulary"] = json.dumps([{"word": w} for w in words], ensure_ascii=False)
+		if context and context.strip():
+			fields["context"] = json.dumps(
+				{"text": context.strip()[:constants.DICTATE_MAX_CONTEXT]}, ensure_ascii=False)
+		if output_rules and output_rules.strip():
+			fields["output_rules"] = output_rules.strip()[:4000]
+		with open(audio_path, "rb") as f:
+			data = f.read()
+		files = [("file", os.path.basename(audio_path), data, mime_type(audio_path))]
+		if progress:
+			progress(0, 3)
+		if (size <= constants.DICTATE_CLIP_MAX_BYTES
+				and _wav_seconds(audio_path) <= constants.DICTATE_CLIP_SECONDS):
+			try:
+				res = self._post_multipart(constants.EP_DICTATE, fields, files,
+					cancel=cancel, resend=False)
+				return _dictate_result(res)
+			except errors.InvalidRequestError as e:
+				# The length of an MP3 or M4A is known only to Sarvam.
+				low = (e.message or "").lower()
+				if e.status not in (400, 413) or not any(
+						w in low for w in ("30 s", "30s", "30-second", "duration", "too long", "longer than")):
+					raise
+				logger.info("Dictate clip too long; using a job.")
+		created = self._post_multipart(constants.EP_DICTATE_JOBS, fields, files,
+			cancel=cancel, resend=False)
+		job_id = created.get("job_id")
+		if not job_id:
+			raise errors.SarvamError(_("Sarvam did not return a dictation job id."))
+		path = constants.EP_DICTATE_JOB.format(job_id=job_id)
+		if progress:
+			progress(1, 3)
+		job = self._poll(
+			lambda: self._request("GET", path, cancel=cancel),
+			lambda s: s.get("job_state"), ("Completed",), ("Failed",),
+			cancel, poll_interval, max_wait, _("Dictation"))
+		result = _dictate_result(job.get("result") or {})
+		# Sarvam keeps results for 7 days; remove ours now that we have it.
+		try:
+			self._request("DELETE", path)
+		except errors.SarvamError as e:
+			logger.info("Could not delete the finished dictation job: %s" % e)
+		if progress:
+			progress(3, 3)
+		return result
+
+	# -- voice cloning ------------------------------------------------------
+	def list_voices(self, cancel=None):
+		"""The cloned voices saved in the user's Sarvam workspace."""
+		voices, offset, page = [], 0, 200
+		while True:
+			res = self._request("GET", "%s?limit=%d&offset=%d" % (constants.EP_VOICES, page, offset),
+				cancel=cancel)
+			items = _unwrap(res).get("voices") or []
+			voices.extend(v for v in items if isinstance(v, dict) and v.get("id")
+				and v.get("status") != "deleted")
+			if len(items) < page:
+				return voices
+			offset += page
+
+	def create_voice(self, audio_path, name, language, gender=None, cancel=None):
+		"""Save a cloned voice from a clip of 10 to 15 seconds. Returns its id."""
+		if os.path.splitext(audio_path)[1].lower() not in constants.VOICE_CLIP_EXTENSIONS:
+			raise errors.InvalidRequestError(
+				_("Use a WAV, MP3, FLAC, Opus or AAC file for the voice sample."))
+		if os.path.getsize(audio_path) > constants.VOICE_CLIP_MAX_BYTES:
+			raise errors.InvalidRequestError(_("The voice sample must be smaller than 50 MB."))
+		with open(audio_path, "rb") as f:
+			data = f.read()
+		fields = {"name": name.strip()[:100], "language": language}
+		if gender:
+			fields["gender"] = gender.lower()
+		res = self._post_multipart(constants.EP_VOICE_CREATE, fields,
+			[("file", os.path.basename(audio_path), data, mime_type(audio_path))],
+			cancel=cancel, resend=False)
+		voice_id = _unwrap(res).get("voice_id")
+		if not voice_id:
+			raise errors.SarvamError(_("Sarvam did not return the new voice."))
+		return voice_id
+
+	def delete_voice(self, voice_id, cancel=None):
+		self._request("DELETE", constants.EP_VOICE_DELETE.format(
+			voice_id=urllib.parse.quote(voice_id, safe="")), cancel=cancel)
+
+	def speak_with_voice(self, text, voice_id, language=None, pace=None, codec="wav",
+			cancel=None, progress=None, concurrency=1):
+		"""Read ``text`` in a saved cloned voice; returns the audio bytes."""
+		from . import tasks as _tasks
+		chunks = _chunk_text(text, constants.VOICE_TEXT_MAX_CHARS)
+		done = [0]
+
+		def one(chunk):
+			fields = {"voice_id": voice_id, "text": chunk, "output_audio_codec": codec,
+				"speech_sample_rate": 24000}
+			if language and language != constants.AUTO_DETECT:
+				fields["language_code"] = language
+			if pace is not None:
+				fields["pace"] = ttsstyles.clamp_pace(pace)
+			res = self._post_multipart(constants.EP_VOICE_CLONE, fields, [], cancel=cancel)
+			audio = res.get("audio_b64") or res.get("audio")
+			if not audio:
+				raise errors.SarvamError(_("Sarvam did not return any audio."))
+			done[0] += 1
+			if progress:
+				progress(done[0], len(chunks))
+			return base64.b64decode(audio)
+
+		parts = _tasks.parallel_map(one, chunks, concurrency=concurrency, cancel=cancel)
+		return _concat_wav(parts) if codec == "wav" else b"".join(parts)
+
+	def detect_watermark(self, audio_path, cancel=None):
+		"""Was this audio made by Sarvam voice cloning? Returns
+		``watermarked``, ``not_detected`` or ``inconclusive``."""
+		if os.path.getsize(audio_path) > constants.WATERMARK_MAX_BYTES:
+			raise errors.InvalidRequestError(_("The audio file must be smaller than 10 MB."))
+		with open(audio_path, "rb") as f:
+			data = f.read()
+		res = self._post_multipart(constants.EP_VOICE_WATERMARK, {},
+			[("file", os.path.basename(audio_path), data, mime_type(audio_path))], cancel=cancel)
+		return _unwrap(res).get("verdict") or "inconclusive"
+
+
 # --- module-level helpers ---------------------------------------------------
 def image_part(image_bytes, mime="image/jpeg", detail="auto"):
 	"""A chat content part carrying an inline base64 image."""
@@ -1131,6 +1312,36 @@ def _remove(path):
 		pass
 
 
+def _unwrap(res):
+	"""The payload of a ``{"status": ..., "data": {...}}`` response."""
+	data = res.get("data") if isinstance(res, dict) else None
+	return data if isinstance(data, dict) else (res if isinstance(res, dict) else {})
+
+
+def _vocabulary(words):
+	"""Unique names for Dictate, from a list or comma separated text."""
+	if isinstance(words, str):
+		import re
+		words = re.split(r"[,\n;]+", words)
+	out = []
+	for w in words or []:
+		w = (w or "").strip()[:64]
+		if w and w not in out:
+			out.append(w)
+	return out[:constants.DICTATE_MAX_WORDS]
+
+
+def _dictate_result(res):
+	output = res.get("output") if isinstance(res.get("output"), dict) else None
+	made = (output or {}).get("text")
+	return {
+		"text": (made or res.get("text") or "").strip(),
+		"transcript": (res.get("transcript") or "").strip(),
+		"language_code": res.get("language_code"),
+		"raw": bool(res.get("degraded") or (output is not None and (not made or output.get("degraded")))),
+	}
+
+
 def _clean_keyterms(keyterms):
 	if not keyterms:
 		return []
@@ -1143,6 +1354,56 @@ def _clean_keyterms(keyterms):
 		if t and t not in out:
 			out.append(t)
 	return out[:constants.STT_MAX_KEYTERMS]
+
+
+def _granularity(model, mode):
+	return "word" if models.stt_supports_word_timings(model, mode) else "segment"
+
+
+# Caption limits: short enough to read in one go, split at natural pauses.
+_CUE_MAX_CHARS = 60
+_CUE_MAX_SECONDS = 5.0
+_CUE_PAUSE_SECONDS = 0.8
+
+
+def _words_to_cues(words):
+	"""Join word timings into subtitle-sized segments.
+
+	A cue ends at the end of a sentence, at a pause, or when it gets too long.
+	A word Sarvam could not time stays with its neighbours.
+	"""
+	cues = []
+	cur = None
+	for w in words or []:
+		if not isinstance(w, dict) or not (w.get("text") or "").strip():
+			continue
+		text, start, end = w["text"].strip(), w.get("start"), w.get("end")
+		if cur is not None:
+			too_long = len(cur["text"]) + 1 + len(text) > _CUE_MAX_CHARS
+			timed = start is not None and cur["end"] is not None
+			pause = timed and start - cur["end"] > _CUE_PAUSE_SECONDS
+			slow = end is not None and cur["start"] is not None and end - cur["start"] > _CUE_MAX_SECONDS
+			if cur["text"][-1] in ".?!\u0964\u0965" or too_long or pause or slow:
+				cues.append(cur)
+				cur = None
+		if cur is None:
+			cur = {"text": text, "start": start, "end": end, "speaker": None}
+		else:
+			cur["text"] += " " + text
+			if cur["start"] is None:
+				cur["start"] = start
+			if end is not None:
+				cur["end"] = end
+	if cur is not None:
+		cues.append(cur)
+	# A cue made only of untimed words joins the one before it.
+	out = []
+	for c in cues:
+		if c["start"] is None and out:
+			out[-1]["text"] += " " + c["text"]
+		else:
+			out.append(c)
+	return out
 
 
 def _wav_seconds(path):
@@ -1204,7 +1465,12 @@ def _normalise_transcript(res):
 		return {"transcript": str(res), "language_code": None, "segments": []}
 	segments = []
 	ts = res.get("timestamps")
-	if isinstance(ts, dict):
+	if res.get("words"):
+		segments = _words_to_cues(res["words"])
+	elif res.get("segments"):
+		segments = [{"text": s.get("text", ""), "start": s.get("start"), "end": s.get("end"),
+			"speaker": None} for s in res["segments"] if isinstance(s, dict)]
+	elif isinstance(ts, dict):
 		words = ts.get("words") or []
 		starts = ts.get("start_time_seconds") or []
 		ends = ts.get("end_time_seconds") or []

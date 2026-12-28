@@ -52,9 +52,9 @@ class MicRecorder:
 	    path = rec.stop()  # returns the WAV path
 	"""
 
-	_ALIAS = "sarvamAIcapture"
-
-	def __init__(self):
+	def __init__(self, alias="sarvamAIcapture"):
+		# Each recorder needs its own MCI alias, or one would close another.
+		self._ALIAS = alias
 		self._recording = False
 		self._path = None
 

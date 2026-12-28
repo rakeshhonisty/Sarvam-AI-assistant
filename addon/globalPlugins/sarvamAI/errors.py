@@ -90,6 +90,10 @@ def error_from_status(status, payload, request_id=None):
 			message = err.get("message")
 			code = err.get("code")
 			request_id = err.get("request_id", request_id)
+			# Voice cloning explains exactly why a clip was refused.
+			reasons = err.get("failure_reasons")
+			if isinstance(reasons, list) and reasons:
+				message = " ".join([message or ""] + [str(r) for r in reasons]).strip()
 		elif isinstance(err, str):
 			message = err
 		if not message:
@@ -110,6 +114,10 @@ def error_from_status(status, payload, request_id=None):
 			_("Your Sarvam account has no credits available. Add credits in the Sarvam dashboard. ({msg})").format(msg=message),
 			**common)
 
+	# A full voice library is refused with 403, but the key itself is fine.
+	if code == "TIER_LIMIT_REACHED":
+		return InvalidRequestError(message, **common)
+
 	if status in (401, 403):
 		# Translators: shown when the API key is rejected.
 		return AuthenticationError(
@@ -125,7 +133,7 @@ def error_from_status(status, payload, request_id=None):
 			# Translators: shown when the API rate limit is hit.
 			_("Rate limit reached. Please wait a moment and try again. ({msg})").format(msg=message),
 			**common)
-	if status in (400, 404, 415, 422):
+	if status in (400, 404, 405, 409, 411, 413, 415, 422):
 		return InvalidRequestError(message, **common)
 	if status >= 500:
 		return ServerError(

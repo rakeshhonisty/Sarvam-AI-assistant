@@ -37,7 +37,7 @@ def _current_version():
 				return addon.version
 	except Exception:
 		pass
-	return "2.0"
+	return constants.ADDON_VERSION
 
 
 def _fetch_latest():

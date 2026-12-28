@@ -8,13 +8,14 @@
 
 Every network-facing constant lives here (models live in :mod:`models`) so
 that, when Sarvam changes a path, there is exactly one place to update.
-Updated for Sarvam AI assistant 2.0 against the Sarvam documentation on
-2026-11-20.
+Checked against the Sarvam documentation on 2026-12-28.
 """
 
 from . import models as _models
 
 ADDON_NAME = "sarvamAI"
+# Fallback only; the running version comes from the add-on manifest.
+ADDON_VERSION = "2.2"
 ADDON_SUMMARY = "Sarvam AI assistant"
 
 # Default API host. Overridable from the settings panel (advanced).
@@ -137,6 +138,70 @@ DUB_PRICE_PER_MINUTE = 40
 def to_dub_language(code):
 	"""Dubbing uses or-IN for Odia."""
 	return "or-IN" if code in ("od-IN", "ory-IN") else code
+
+
+def to_or_language(code):
+	"""Dictate and document translation take or-IN for Odia; the other text
+	and speech APIs take od-IN."""
+	return "or-IN" if code in ("od-IN", "ory-IN") else code
+
+
+# Dictate: speech to finished, ready-to-send text. A clip (up to 30 seconds)
+# is answered at once; anything longer, up to 1 hour, is a job.
+EP_DICTATE = "/v2/dictate"
+EP_DICTATE_JOBS = "/v2/dictate/jobs"
+EP_DICTATE_JOB = "/v2/dictate/jobs/{job_id}"
+DICTATE_CLIP_SECONDS = 29
+DICTATE_CLIP_MAX_BYTES = 10 * 1000 * 1000
+# Sarvam's gateway refuses uploads of about 100 MB or more.
+DICTATE_JOB_MAX_BYTES = 95 * 1000 * 1000
+DICTATE_PRESETS = (
+	("clean", "Clean: remove fillers, repeats and false starts"),
+	("light", "Light: keep every word, add punctuation"),
+	("none", "None: exactly what was recognised"),
+)
+DICTATE_MODES = (
+	("transcribe", "The language's own script"),
+	("codemix", "Mixed: English words in English letters"),
+	("translit", "English letters only (romanised)"),
+	("verbatim", "Verbatim, word for word"),
+)
+# (key, label, kind, instruction). "rules" change the layout of what was said;
+# "output" asks for something new made from the whole recording.
+DICTATE_SHAPES = (
+	("text", "Text as spoken", None, ""),
+	("bullets", "Bulleted list", "rules",
+		'Put each separate point on its own line, as a bullet that starts with "- ".'),
+	("english", "Translated into English", "rules", "Translate the text into English."),
+	("email", "Email", "output",
+		"Write a clear, polite email that says what the speaker wants to say, in the "
+		"speaker's language, with a subject line first. Do not invent facts."),
+	("todo", "To-do list", "output",
+		'List every task mentioned, one on each line, starting with "- ". Add who '
+		"does it and by when only if that was said. Do not invent tasks."),
+	("summary", "Summary", "output",
+		"Summarise the recording in a few short sentences, in the speaker's language. "
+		"Keep names, dates and figures exact."),
+	("minutes", "Meeting minutes", "output",
+		"Write meeting minutes with the headings Summary, Decisions and Action items. "
+		"Use bullet points. Write 'None' under a heading with nothing to report. Do "
+		"not invent facts."),
+	("custom", "My own instruction", "output", ""),
+)
+DICTATE_MAX_WORDS = 1000
+DICTATE_MAX_CONTEXT = 2000
+
+# Instant voice cloning and the saved voice library (beta at Sarvam).
+EP_VOICES = "/voices"
+EP_VOICE_CREATE = "/voices/create"
+EP_VOICE_CLONE = "/voices/clone"
+EP_VOICE_DELETE = "/voices/delete/{voice_id}"
+EP_VOICE_WATERMARK = "/voices/watermark/detect"
+VOICE_CLIP_EXTENSIONS = (".wav", ".mp3", ".flac", ".opus", ".aac")
+VOICE_CLIP_MAX_BYTES = 50 * 1000 * 1000
+VOICE_TEXT_MAX_CHARS = 1000
+WATERMARK_EXTENSIONS = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".webm")
+WATERMARK_MAX_BYTES = 10 * 1000 * 1000
 
 
 # Document output formats (delivered inside a ZIP). "md" = Markdown (not
@@ -356,6 +421,9 @@ def to_tts_language(detected_code):
 			return supported
 	return DEFAULT_TTS_FALLBACK_LANGUAGE
 
+
+# Voice cloning speaks the 11 text to speech languages plus Assamese.
+CLONE_LANGUAGES = dict(LANGUAGES, **{"as-IN": "Assamese"})
 
 # Translation output styles accepted by /translate (Mayura).
 TRANSLATE_MODES = ("formal", "modern-colloquial", "classic-colloquial", "code-mixed")

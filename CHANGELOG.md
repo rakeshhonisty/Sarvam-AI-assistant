@@ -3,6 +3,56 @@
 All notable changes to the Sarvam AI assistant NVDA add-on are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2] - 2026-12-28
+
+Brings the add-on up to date with everything Sarvam released for its APIs up to
+23 December 2026. All features of 2.0 and 2.1 are included.
+
+### New: Dictate
+- **Speak, and get text that is ready to send** (menu: Dictate). Sarvam Dictate
+  drops "um", repeats and false starts, and keeps the corrected version of what
+  you said. Record, or choose an audio file of up to 1 hour (95 MB).
+- **Write it as**: text as spoken, bulleted list, English translation, email,
+  to-do list, summary, meeting minutes, or your own instruction.
+- Choose the script (own script, code-mixed, English letters, verbatim), how
+  much to tidy up, and names to spell your way.
+- **Dictate anywhere**: assign a key to "Starts or stops Sarvam dictation and
+  types the finished text where you are". Press it, speak, press it again. If
+  the focus has moved, the text is left on the clipboard instead.
+
+### New: My voices (voice cloning)
+- **Save a voice** from 10 to 15 seconds of clear speech, after confirming that
+  you have the speaker's permission, and have it read any text in 12 languages.
+  Save the speech as MP3 or WAV. List and delete saved voices.
+- **Check an audio file for cloning** looks for Sarvam's voice cloning
+  watermark. Sarvam does not charge for this.
+
+### New voices and models
+- **39 new Bulbul v4 Flash voices** (261 in all): Odia 12, Telugu 10, Kannada 7,
+  Tamil 6, Malayalam 4. **Odia and Malayalam** now have their own v4 Flash
+  voices, so the add-on no longer falls back to Bulbul v3 for them.
+- 100 percent speed is now the natural speed of each voice.
+- **DeepSeek V4.1 Flash 1214** and **Sarvam 105B Conversations** added.
+  **Qwen 3.8** can now be used with every key, and understands images.
+
+### Better subtitles
+- Timings now use Saaras v4 **word-level timestamps**. Subtitles are split at
+  sentence ends and pauses, in short lines that match the speech.
+
+### Fixed
+- Translating a whole document to or from **Odia** failed, because that Sarvam
+  API uses a different language code (or-IN).
+- Reasoning levels now match what each model accepts: "Medium" is no longer
+  offered for DeepSeek, and "Maximum" is offered for GLM and DeepSeek.
+- Text to speech and timings use Sarvam's current parameter names.
+- A dictation or a new voice is never sent twice after a dropped connection, so
+  it cannot be billed twice.
+
+### Other
+- `lastTestedNVDAVersion` raised to 2026.3.3.
+- "What's new" is now shown in the Add-on Store.
+- 51 automated tests.
+
 ## [2.1] - 2026-11-20
 
 ### New: Dubbing

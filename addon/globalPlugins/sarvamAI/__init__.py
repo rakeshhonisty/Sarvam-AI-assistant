@@ -41,11 +41,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._settingsPanel = SarvamSettingsPanel
 		gui.settingsDialogs.NVDASettingsDialog.categoryClasses.append(SarvamSettingsPanel)
 
+		self._quickDictation = None
 		self._menu = None
 		self._menuItem = None
 		self._buildMenu()
 
 	def terminate(self):
+		if self._quickDictation:
+			self._quickDictation.cancel()
 		try:
 			gui.settingsDialogs.NVDASettingsDialog.categoryClasses.remove(self._settingsPanel)
 		except Exception:
@@ -65,6 +68,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		# Translators: items in the Sarvam AI menu.
 		add(_("&Text to Speech..."), self.onTextToSpeech)
 		add(_("&Speech to Text..."), self.onSpeechToText)
+		add(_("Di&ctate (clean, ready-to-send text)..."), self.onDictate)
+		add(_("M&y voices (voice cloning)..."), self.onVoices)
 		add(_("Dubbin&g (dub video or audio into Indian languages)..."), self.onDubbing)
 		add(_("&Translate..."), self.onTranslate)
 		add(_("T&ransliterate..."), self.onTransliterate)
@@ -177,6 +182,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def onDubbing(self, evt=None):
 		from .ui.dubbing import DubbingDialog
 		self._open(lambda: DubbingDialog(gui.mainFrame))
+
+	def onDictate(self, evt=None):
+		from .ui.dictate import DictateDialog
+		self._open(lambda: DictateDialog(gui.mainFrame))
+
+	def onVoices(self, evt=None):
+		from .ui.voices import VoicesDialog
+		self._open(lambda: VoicesDialog(gui.mainFrame))
 
 	def onModels(self, evt=None):
 		from .ui.models import ModelCenterDialog
@@ -320,6 +333,28 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		category=SCRIPT_CATEGORY, gesture=None)
 	def script_dubbing(self, gesture):
 		self.onDubbing()
+
+	@script(
+		# Translators: input help. The first press starts recording, the second stops.
+		description=_("Starts or stops Sarvam dictation and types the finished text where you are"),
+		category=SCRIPT_CATEGORY, gesture=None)
+	def script_dictateHere(self, gesture):
+		if self._quickDictation is None:
+			from .ui.dictate import QuickDictation
+			self._quickDictation = QuickDictation()
+		self._quickDictation.toggle()
+
+	@script(
+		description=_("Opens the Sarvam AI Dictate window"),
+		category=SCRIPT_CATEGORY, gesture=None)
+	def script_dictate(self, gesture):
+		self.onDictate()
+
+	@script(
+		description=_("Opens the Sarvam AI My voices (voice cloning) window"),
+		category=SCRIPT_CATEGORY, gesture=None)
+	def script_voices(self, gesture):
+		self.onVoices()
 
 	@script(
 		description=_("Opens Sarvam AI model switching"),

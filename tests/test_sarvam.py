@@ -51,7 +51,8 @@ class FakeTransport:
 		cli._get_url = lambda url, headers=None: self.handler("GETURL", url, None)
 		cli._put_url = lambda url, data, **k: self.calls.append(("PUT", url, len(data)))
 
-	def _request(self, method, path, headers=None, data=None, cancel=None, expect_json=True):
+	def _request(self, method, path, headers=None, data=None, cancel=None, expect_json=True,
+			resend=True):
 		body = None
 		if data is not None:
 			ctype = (headers or {}).get("Content-Type", "")
@@ -70,8 +71,8 @@ def make_client():
 class VoiceCatalogueTests(unittest.TestCase):
 
 	def test_v4_catalogue_size_and_shape(self):
-		self.assertEqual(len(ttsstyles.V4_VOICE_IDS), 222)
-		self.assertEqual(len(set(ttsstyles.V4_VOICE_IDS)), 222)
+		self.assertEqual(len(ttsstyles.V4_VOICE_IDS), 261)
+		self.assertEqual(len(set(ttsstyles.V4_VOICE_IDS)), 261)
 		self.assertEqual(len(ttsstyles.V3_SPEAKERS), 37)
 
 	def test_every_voice_has_gender_language_and_known_purpose(self):
@@ -145,6 +146,16 @@ class ModelCatalogueTests(unittest.TestCase):
 		self.assertEqual(models.normalise_effort("glm5.3-flash", "low"), "low")
 		self.assertEqual(models.normalise_effort("sarvam-105b", "max"), "medium")
 		self.assertEqual(models.normalise_effort("kimi-k3.1-pro", "none"), "high")
+
+	def test_efforts_match_sarvams_model_list(self):
+		# From GET /v2/models on 2026-12-28.
+		for mid in ("deepseekv4.1-flash-1214", "deepseekv4.1-flash-1017",
+				"deepseekv4.1-flash-1017-interactive", "deepseekv4-pro"):
+			self.assertEqual(models.efforts_for(mid), ("none", "low", "high", "max"))
+			self.assertEqual(models.normalise_effort(mid, "medium"), models.default_effort(mid))
+		self.assertIn("max", models.efforts_for("glm5.3"))
+		self.assertIn("qwen38-27b", models.vision_ids())
+		self.assertFalse(models.chat_info("qwen38-27b")["provisioned"])
 
 	def test_descriptions(self):
 		for key, _label, catalogue, default, _cfg in models.SERVICES:
@@ -296,20 +307,30 @@ class ClientTests(unittest.TestCase):
 		cli.chat([{"role": "user", "content": "x"}], model="gemma4", reasoning_effort="none")
 		self.assertNotIn("reasoning_effort", t.calls[0][2])
 
-	def test_tts_v4_falls_back_to_v3_for_malayalam(self):
+	def test_tts_uses_native_v4_voice_for_malayalam_and_odia(self):
 		cli = make_client()
 		audio = base64.b64encode(_wav()).decode()
 		t = FakeTransport(cli, lambda m, p, b: {"audios": [audio]})
 		out = cli.text_to_speech("നമസ്കാരം", "ml-IN", speaker="ritu_hi_banking",
 			model="bulbul:v4-flash", pace=1.0, temperature=0.6, output_audio_codec="wav")
 		body = t.calls[0][2]
-		self.assertEqual(body["model"], "bulbul:v3")
+		self.assertEqual(body["model"], "bulbul:v4-flash")
 		self.assertEqual(ttsstyles.gender_of(body["speaker"]), "Female")
-		self.assertIn(body["speaker"], ttsstyles.V3_SPEAKERS)
+		self.assertIn("_ml_", body["speaker"])
+		self.assertEqual(body["language_code"], "ml-IN")
+		self.assertNotIn("target_language_code", body)
 		for banned in ("pitch", "loudness", "enable_preprocessing"):
 			self.assertNotIn(banned, body)
 		self.assertTrue(cli.last_tts_note)
 		self.assertEqual(out[:4], b"RIFF")
+		cli.text_to_speech("x", "od-IN", speaker="shubh_en_narration", model="bulbul:v4-flash")
+		self.assertEqual(t.calls[-1][2]["speaker"], "debasish_or_narration")
+		# A native voice, and other languages, are left alone.
+		cli.text_to_speech("x", "od-IN", speaker="ipsita_or_customer", model="bulbul:v4-flash")
+		self.assertEqual(t.calls[-1][2]["speaker"], "ipsita_or_customer")
+		self.assertIsNone(cli.last_tts_note)
+		cli.text_to_speech("x", "kn-IN", speaker="ritu_hi_banking", model="bulbul:v4-flash")
+		self.assertEqual(t.calls[-1][2]["speaker"], "ritu_hi_banking")
 
 	def test_tts_long_text_chunks_and_joins(self):
 		cli = make_client()
@@ -455,6 +476,53 @@ class ClientTests(unittest.TestCase):
 		self.assertEqual(res["transcript"], "long audio")
 		self.assertIn(constants.EP_STT_JOB, calls)
 
+	def test_word_timings_become_subtitle_cues(self):
+		cli = make_client()
+		words = [{"text": "Hello", "start": 0.1, "end": 0.4}, {"text": "there.", "start": 0.5, "end": 0.9},
+			{"text": "How", "start": 1.0, "end": 1.2}, {"text": "odd", "start": None, "end": None},
+			{"text": "are", "start": 1.4, "end": 1.6}, {"text": "you", "start": 3.5, "end": 3.8}]
+		t = FakeTransport(cli, lambda m, p, b: {"transcript": "x", "words": words})
+		d = tempfile.mkdtemp()
+		try:
+			wav = os.path.join(d, "a.wav")
+			with open(wav, "wb") as f:
+				f.write(_wav(1.0))
+			res = cli.transcribe(wav, mode="transcribe", with_timestamps=True)
+			self.assertIn(b'name="timestamp_granularity"\r\n\r\nword', t.calls[0][2])
+			self.assertNotIn(b"with_timestamps", t.calls[0][2])
+			self.assertEqual([(s["text"], s["start"], s["end"]) for s in res["segments"]],
+				[("Hello there.", 0.1, 0.9), ("How odd are", 1.0, 1.6), ("you", 3.5, 3.8)])
+			srt = exporter.export("x", os.path.join(d, "a.srt"), "srt", segments=res["segments"])
+			with open(srt, encoding="utf-8") as f:
+				self.assertIn("00:00:01,000 --> 00:00:01,600\nHow odd are", f.read())
+			# Word timings are refused for translation and for Saaras v3.
+			cli.transcribe(wav, mode="translate", with_timestamps=True)
+			cli.transcribe(wav, model="saaras:v3", with_timestamps=True)
+			for call in t.calls[1:]:
+				self.assertIn(b'name="timestamp_granularity"\r\n\r\nsegment', call[2])
+		finally:
+			shutil.rmtree(d, ignore_errors=True)
+
+	def test_long_speech_is_split_into_short_cues(self):
+		words = [{"text": "word%d" % i, "start": i * 0.4, "end": i * 0.4 + 0.3} for i in range(100)]
+		cues = client._words_to_cues(words)
+		self.assertEqual(" ".join(c["text"] for c in cues), " ".join(w["text"] for w in words))
+		self.assertTrue(all(len(c["text"]) <= 60 and c["end"] - c["start"] <= 5.0 for c in cues))
+
+	def test_translate_document_uses_the_odia_code_this_api_accepts(self):
+		cli = make_client()
+		seen = {}
+
+		def handler(method, path, body):
+			seen.update(body)
+			raise errors.InvalidRequestError("stop here", status=400)
+
+		FakeTransport(cli, handler)
+		with self.assertRaises(errors.InvalidRequestError):
+			cli.translate_document("a.docx", "od-IN", ["od-IN", "hi-IN"], tempfile.gettempdir())
+		self.assertEqual(seen["source_language_code"], "or-IN")
+		self.assertEqual(seen["target_language_codes"], ["or-IN", "hi-IN"])
+
 	def test_translate_document(self):
 		cli = make_client()
 		exported = {"n": 0}
@@ -491,6 +559,191 @@ class ClientTests(unittest.TestCase):
 			shutil.rmtree(d, ignore_errors=True)
 		self.assertEqual(exported["n"], 1)
 		self.assertTrue(any(c[0] == "PUT" for c in t.calls))
+
+
+def _part(body, name):
+	"""The value of one text part of a multipart body, or None."""
+	marker = ('name="%s"\r\n\r\n' % name).encode()
+	if marker not in body:
+		return None
+	return body.split(marker, 1)[1].split(b"\r\n------SarvamAINVDA", 1)[0].decode("utf-8")
+
+
+class DictateTests(unittest.TestCase):
+
+	def setUp(self):
+		self.dir = tempfile.mkdtemp()
+
+	def tearDown(self):
+		shutil.rmtree(self.dir, ignore_errors=True)
+
+	def _audio(self, name="a.wav", seconds=1.0):
+		path = os.path.join(self.dir, name)
+		with open(path, "wb") as f:
+			f.write(_wav(seconds))
+		return path
+
+	def test_clip(self):
+		cli = make_client()
+		t = FakeTransport(cli, lambda m, p, b: {"transcript": "um meet Tuesday no Wednesday",
+			"text": "Meet on Wednesday.", "language_code": "en-IN", "degraded": None})
+		res = cli.dictate(self._audio(), language="od-IN", mode="codemix",
+			rules="Use bullets.", vocabulary="Velqora, Meera, Velqora")
+		self.assertEqual((t.calls[0][0], t.calls[0][1]), ("POST", "/v2/dictate"))
+		body = t.calls[0][2]
+		self.assertEqual(_part(body, "language_code"), "or-IN")
+		self.assertEqual(json.loads(_part(body, "style")), {"preset": "clean", "rules": "Use bullets."})
+		self.assertEqual(json.loads(_part(body, "vocabulary")), [{"word": "Velqora"}, {"word": "Meera"}])
+		# Empty options must be left out: Sarvam refuses empty parts.
+		self.assertIsNone(_part(body, "context"))
+		self.assertIsNone(_part(body, "output_rules"))
+		self.assertEqual(res["text"], "Meet on Wednesday.")
+		self.assertFalse(res["raw"])
+
+	def test_long_recording_uses_a_job_and_deletes_it(self):
+		cli = make_client()
+		states = iter(["Accepted", "Running", "Completed"])
+
+		def handler(method, path, body):
+			if path == "/v2/dictate/jobs":
+				return {"job_id": "J", "job_state": "Accepted"}
+			if method == "GET":
+				state = next(states)
+				return {"job_state": state, "result": {"text": "long", "transcript": "raw", "degraded": None,
+					"output": {"text": "Subject: Hello", "degraded": None}} if state == "Completed" else None}
+			return {}
+
+		t = FakeTransport(cli, handler)
+		res = cli.dictate(self._audio(seconds=40), output_rules="Write an email.")
+		self.assertEqual(res["text"], "Subject: Hello")
+		self.assertEqual(t.calls[-1][:2], ("DELETE", "/v2/dictate/jobs/J"))
+		self.assertNotIn("/v2/dictate", [c[1] for c in t.calls])
+
+	def test_compressed_clip_that_is_too_long_becomes_a_job(self):
+		cli = make_client()
+
+		def handler(method, path, body):
+			if path == "/v2/dictate":
+				raise errors.InvalidRequestError("Audio is longer than 30 s", status=400)
+			if path == "/v2/dictate/jobs":
+				return {"job_id": "J"}
+			return {"job_state": "Completed", "result": {"text": "ok", "transcript": "ok"}}
+
+		FakeTransport(cli, handler)
+		self.assertEqual(cli.dictate(self._audio("a.mp3"))["text"], "ok")
+
+	def test_other_errors_are_not_retried_as_a_billed_job(self):
+		cli = make_client()
+
+		def handler(method, path, body):
+			raise errors.InvalidRequestError("unknown field", status=400)
+
+		t = FakeTransport(cli, handler)
+		with self.assertRaises(errors.InvalidRequestError):
+			cli.dictate(self._audio("a.mp3"))
+		self.assertEqual(len(t.calls), 1)
+
+	def test_failed_job_and_unfinished_text(self):
+		cli = make_client()
+		FakeTransport(cli, lambda m, p, b: {"job_id": "J"} if m == "POST" else {
+			"job_state": "Failed", "error": {"code": "audio_too_long", "message": "Audio is over 1 hour"}})
+		with self.assertRaises(errors.SarvamError) as cm:
+			cli.dictate(self._audio(seconds=40))
+		self.assertIn("over 1 hour", str(cm.exception))
+		FakeTransport(cli, lambda m, p, b: {"transcript": "a", "text": "a", "degraded": "llm_timeout"})
+		self.assertTrue(cli.dictate(self._audio())["raw"])
+
+	def test_every_shape_is_complete(self):
+		for key, label, kind, text in constants.DICTATE_SHAPES:
+			self.assertTrue(label)
+			self.assertEqual(bool(text), key not in ("text", "custom"), key)
+			self.assertLessEqual(len(text), 2000 if kind == "rules" else 4000)
+
+
+class VoiceCloningTests(unittest.TestCase):
+
+	def setUp(self):
+		self.dir = tempfile.mkdtemp()
+		self.clip = os.path.join(self.dir, "me.wav")
+		with open(self.clip, "wb") as f:
+			f.write(_wav(1.0))
+
+	def tearDown(self):
+		shutil.rmtree(self.dir, ignore_errors=True)
+
+	def test_create_list_speak_delete(self):
+		cli = make_client()
+		audio = base64.b64encode(_wav()).decode()
+
+		def handler(method, path, body):
+			if path == "/voices/create":
+				self.assertEqual(_part(body, "name"), "Asha")
+				self.assertEqual(_part(body, "gender"), "female")
+				self.assertIn(b"Content-Type: audio/wav", body)
+				return {"status": "success", "data": {"voice_id": "svc-1", "status": "saved"}}
+			if path.startswith("/voices?"):
+				return {"status": "success", "data": {"voices": [
+					{"id": "svc-1", "name": "Asha", "language": "hi-IN", "status": "active"},
+					{"id": "svc-0", "name": "Old", "language": "hi-IN", "status": "deleted"}], "total": 2}}
+			if path == "/voices/clone":
+				self.assertEqual(_part(body, "voice_id"), "svc-1")
+				self.assertLessEqual(len(_part(body, "text")), 1000)
+				return {"audio_b64": audio, "audio": audio, "request_id": "r"}
+			return {}
+
+		t = FakeTransport(cli, handler)
+		self.assertEqual(cli.create_voice(self.clip, " Asha ", "hi-IN", "Female"), "svc-1")
+		self.assertEqual([v["id"] for v in cli.list_voices()], ["svc-1"])
+		out = cli.speak_with_voice("A sentence here. " * 150, "svc-1", language=None, pace=1.0)
+		spoken = [c for c in t.calls if c[1] == "/voices/clone"]
+		self.assertGreater(len(spoken), 1)
+		self.assertIsNone(_part(spoken[0][2], "language_code"))
+		with wave.open(io.BytesIO(out)) as w:
+			self.assertEqual(w.getnframes(), 800 * len(spoken))
+		cli.delete_voice("svc-1")
+		self.assertEqual(t.calls[-1][:2], ("DELETE", "/voices/delete/svc-1"))
+
+	def test_watermark(self):
+		cli = make_client()
+		FakeTransport(cli, lambda m, p, b: {"status": "success",
+			"data": {"verdict": "watermarked", "analysed_seconds": 9}})
+		self.assertEqual(cli.detect_watermark(self.clip), "watermarked")
+
+	def test_errors_explain_themselves(self):
+		e = errors.error_from_status(422, {"error": {"message": "Rejected.", "code": "VALIDATION_FAILED",
+			"failure_reasons": ["Recording is too short."]}})
+		self.assertIsInstance(e, errors.InvalidRequestError)
+		self.assertIn("Recording is too short.", str(e))
+		full = errors.error_from_status(403, {"error": {"message": "50 voices", "code": "TIER_LIMIT_REACHED"}})
+		self.assertNotIsInstance(full, errors.AuthenticationError)
+		self.assertIsInstance(errors.error_from_status(403, {"error": {"message": "x",
+			"code": "invalid_api_key_error"}}), errors.AuthenticationError)
+
+
+class ResendTests(unittest.TestCase):
+	"""A billable request must not be sent twice when the connection drops."""
+
+	def _count(self, resend):
+		cli = make_client()
+		n = {"n": 0}
+
+		class Opener:
+			def open(self, req, timeout=None):
+				n["n"] += 1
+				raise OSError("connection reset")
+
+		cli._opener = lambda: Opener()
+		old, client._backoff = client._backoff, lambda *a: None
+		try:
+			with self.assertRaises(errors.NetworkError):
+				cli._request("POST", "/x", data=b"", resend=resend)
+		finally:
+			client._backoff = old
+		return n["n"]
+
+	def test_resend(self):
+		self.assertEqual(self._count(True), 3)
+		self.assertEqual(self._count(False), 1)
 
 
 class DubbingTests(unittest.TestCase):
@@ -645,10 +898,12 @@ class DialogSmokeTests(unittest.TestCase):
 	errors in constructors and handlers."""
 
 	def test_construct_dialogs(self):
-		from sarvamAI.ui import tts, stt, translate, ocr_dialog, workforce, models as models_ui, setup, dubbing
+		from sarvamAI.ui import tts, stt, translate, ocr_dialog, workforce, models as models_ui, setup, dubbing, dictate, voices
 		import sarvamAI
 		for factory in (
 				lambda: dubbing.DubbingDialog(None),
+				lambda: dictate.DictateDialog(None),
+				lambda: voices.VoicesDialog(None),
 				lambda: tts.TextToSpeechDialog(None, initial_text="hello"),
 				lambda: stt.SpeechToTextDialog(None),
 				lambda: translate.TranslateDialog(None, initial_text="x"),
@@ -662,6 +917,35 @@ class DialogSmokeTests(unittest.TestCase):
 		plugin = sarvamAI.GlobalPlugin()
 		self.assertTrue(hasattr(plugin, "onModels"))
 		self.assertIn("Chat model", models_ui.cycle_chat_model(1))
+
+	def test_version_matches_the_build(self):
+		sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+		import buildVars
+		self.assertEqual(constants.ADDON_VERSION, buildVars.addon_info["addon_version"])
+
+	def test_quick_dictation_pastes_only_where_it_started(self):
+		import api
+		from sarvamAI.ui import dictate, common
+		q = dictate.QuickDictation()
+		sent, said = [], []
+		gesture = type("G", (), {"fromName": staticmethod(
+			lambda name: type("S", (), {"send": lambda self: sent.append(name)})())})
+		old = common.report
+		sys.modules["keyboardHandler"].KeyboardInputGesture = gesture
+		api.copyToClip = lambda text: True
+		here, elsewhere = object(), object()
+		common.report = said.append
+		try:
+			api.getFocusObject = lambda: here
+			q._insert("Hello.", here)
+			self.assertEqual(sent, ["control+v"])
+			api.getFocusObject = lambda: elsewhere
+			q._insert("Hello.", here)
+			q._insert("", here)
+			self.assertEqual(sent, ["control+v"])
+		finally:
+			common.report = old
+		self.assertEqual(len(said), 3)
 
 	def test_default_gestures(self):
 		import sarvamAI

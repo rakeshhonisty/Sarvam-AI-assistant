@@ -212,7 +212,8 @@ def install(translation=True):
 	sys.modules["gui.settingsDialogs"] = settingsDialogs
 	sys.modules["gui.nvdaControls"] = DummyModule("gui.nvdaControls")
 
-	for name in ("globalPluginHandler", "api", "textInfos", "nvwave", "scriptHandler", "logHandler"):
+	for name in ("globalPluginHandler", "api", "textInfos", "nvwave", "scriptHandler", "logHandler",
+			"tones", "keyboardHandler"):
 		sys.modules[name] = DummyModule(name)
 	import tempfile
 	globalVars = types.ModuleType("globalVars")

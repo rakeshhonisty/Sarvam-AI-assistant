@@ -62,7 +62,7 @@ class SarvamSettingsPanel(SettingsPanel):
 		# rejected by the API), so only those two are configurable.
 		self.paceCtrl = self._spin_percent(
 			# Translators: default speech speed, as a percentage.
-			sh, _("Speech spee&d in percent, 50 is slowest and 200 is fastest:"),
+			sh, _("Speech spee&d in percent, 100 is the voice's natural speed (50 to 200):"),
 			conf.get("pace"), constants.PACE_RANGE)
 		self.temperatureCtrl = self._spin_percent(
 			# Translators: default expression level, as a percentage.

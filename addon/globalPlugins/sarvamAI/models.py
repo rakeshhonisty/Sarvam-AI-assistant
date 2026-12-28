@@ -10,8 +10,8 @@ short spoken-friendly description and its capabilities. The UI never hard
 codes a model name: it asks this module what is available, what a model can do
 (see images, call tools, how it reasons) and what the safe default is.
 
-Catalogue verified against the Sarvam documentation on 2026-11-20
-(``/v2/chat/completions`` model enum, Bulbul, Saaras and Document AI guides).
+Catalogue verified against the Sarvam documentation on 2026-12-28
+(the public ``GET /v2/models`` list, Bulbul, Saaras and Document AI guides).
 
 Retired by Sarvam and therefore removed from this add-on (an upgraded install
 is migrated automatically, see ``config._migrateStaleValues``):
@@ -34,6 +34,8 @@ is migrated automatically, see ``config._migrateStaleValues``):
 #   vision      True when the model accepts image input (image_url parts)
 #   efforts     reasoning_effort values the model accepts ("none" = thinking off)
 #   effort      the default reasoning effort used by this add-on
+#   omit        effort the model applies by itself; it is expressed by leaving
+#               reasoning_effort out, because the API does not list it
 #   provisioned True when Sarvam serves it only on Provisioned Throughput
 #               (the key's organisation must have it enabled)
 #   about       one sentence describing what the model is good at
@@ -42,27 +44,36 @@ CHAT_MODELS = (
 		vision=False, efforts=("none", "low", "medium", "high"), effort="medium",
 		provisioned=False,
 		about="Sarvam's own flagship reasoning model, strongest for Indian languages."),
+	dict(id="sarvam-105b-conversations", label="Sarvam 105B Conversations", family="Sarvam",
+		context=32000, vision=False, efforts=("none",), effort="none", omit="none",
+		provisioned=False,
+		about="Sarvam 105B tuned for quick back-and-forth dialogue in Indian languages."),
 	dict(id="glm5.3-flash", label="GLM 5.3 Flash", family="GLM (open model)",
-		context=1048576, vision=True, efforts=("low", "high"), effort="high",
+		context=1048576, vision=True, efforts=("low", "high", "max"), effort="high",
 		provisioned=False,
 		about="Fast open model with a 1 million token context and image understanding."),
 	dict(id="glm5.3", label="GLM 5.3", family="GLM (open model)", context=1048576,
-		vision=False, efforts=("low", "high"), effort="high", provisioned=False,
+		vision=False, efforts=("low", "high", "max"), effort="high", provisioned=False,
 		about="Large open model for long documents and deep multi-step reasoning."),
 	dict(id="gemma4", label="Gemma 4 (31B)", family="Gemma (open model)",
 		context=262144, vision=True, efforts=("none", "low", "medium", "high"),
-		effort="none", provisioned=False,
+		effort="none", omit="none", provisioned=False,
 		about="Google's open Gemma 4 model, quick and good at describing images."),
-	dict(id="deepseekv4.1-flash-1017", label="DeepSeek V4.1 Flash",
+	dict(id="deepseekv4.1-flash-1214", label="DeepSeek V4.1 Flash 1214 (newest)",
 		family="DeepSeek (open model)", context=1048576, vision=True,
-		efforts=("none", "low", "medium", "high"), effort="high", provisioned=False,
+		efforts=("none", "low", "high", "max"), effort="high", provisioned=False,
+		about="Newest DeepSeek V4.1 Flash, December 2026. Low cost, with a 1 million "
+			"token context and vision."),
+	dict(id="deepseekv4.1-flash-1017", label="DeepSeek V4.1 Flash 1017",
+		family="DeepSeek (open model)", context=1048576, vision=True,
+		efforts=("none", "low", "high", "max"), effort="high", provisioned=False,
 		about="Fast, low cost open model with a 1 million token context and vision."),
 	dict(id="deepseekv4.1-flash-1017-interactive", label="DeepSeek V4.1 Flash Interactive",
 		family="DeepSeek (open model)", context=1048576, vision=True,
-		efforts=("none", "low", "medium", "high"), effort="none", provisioned=False,
+		efforts=("none", "low", "high", "max"), effort="none", provisioned=False,
 		about="Low latency variant of DeepSeek V4.1 Flash, tuned for quick replies."),
 	dict(id="deepseekv4-pro", label="DeepSeek V4 Pro", family="DeepSeek (open model)",
-		context=1000000, vision=False, efforts=("none", "low", "medium", "high"),
+		context=1000000, vision=False, efforts=("none", "low", "high", "max"),
 		effort="high", provisioned=True,
 		about="Most capable DeepSeek model for hard reasoning (Provisioned Throughput only)."),
 	dict(id="kimi-k3.1-pro", label="Kimi K3.1 Pro", family="Kimi (open model)",
@@ -70,9 +81,10 @@ CHAT_MODELS = (
 		effort="high", provisioned=True,
 		about="Always-thinking agentic model (Provisioned Throughput only)."),
 	dict(id="qwen38-27b", label="Qwen 3.8 (27B)", family="Qwen (open model)",
-		context=262144, vision=False, efforts=("none", "low", "medium", "high"),
-		effort="none", provisioned=True,
-		about="Compact open model (Provisioned Throughput only)."),
+		context=262144, vision=True, efforts=("none", "high"), effort="none", omit="high",
+		provisioned=False,
+		about="Mid-size open model for reasoning, tools and image understanding, now "
+			"open to every key."),
 )
 
 DEFAULT_CHAT_MODEL = "sarvam-105b"
@@ -127,6 +139,12 @@ def default_effort(model_id):
 	return info["effort"] if info else "medium"
 
 
+def effort_is_implicit(model_id, effort):
+	"""True when ``effort`` is what the model does if nothing is sent."""
+	info = chat_info(model_id)
+	return bool(info and info.get("omit") == effort)
+
+
 def normalise_effort(model_id, effort):
 	"""Return an effort the model accepts, preferring ``effort``."""
 	allowed = efforts_for(model_id)
@@ -165,17 +183,18 @@ def describe_chat(model_id):
 
 # --- Text to speech (Bulbul) -----------------------------------------------
 TTS_MODELS = (
-	dict(id="bulbul:v4-flash", label="Bulbul v4 Flash (newest, 222 persona voices)",
+	dict(id="bulbul:v4-flash", label="Bulbul v4 Flash (newest, 261 persona voices)",
 		max_chars=2500,
-		languages=("hi-IN", "en-IN", "bn-IN", "gu-IN", "kn-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN"),
+		languages=("hi-IN", "en-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN",
+			"od-IN", "pa-IN", "ta-IN", "te-IN"),
 		about="Sarvam's newest voice model. Each voice is a persona made for a kind of "
 			"work: news, narration, customer support, education, ads, devotional and more."),
 	dict(id="bulbul:v3", label="Bulbul v3 (37 voices, all 11 languages)",
 		max_chars=2500,
 		languages=("hi-IN", "en-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN",
 			"od-IN", "pa-IN", "ta-IN", "te-IN"),
-		about="The previous generation. Covers Malayalam and Odia, which Bulbul v4 Flash "
-			"does not, so the add-on falls back to it automatically for those languages."),
+		about="The previous generation. Every voice speaks all 11 languages, so one voice "
+			"can read them all."),
 )
 DEFAULT_TTS_MODEL = "bulbul:v4-flash"
 FALLBACK_TTS_MODEL = "bulbul:v3"
@@ -211,6 +230,11 @@ RETIRED_STT_MODELS = ("saarika:v1", "saarika:v2", "saarika:v2.5", "saaras:v2", "
 
 def stt_ids():
 	return tuple(m["id"] for m in STT_MODELS)
+
+
+def stt_supports_word_timings(model_id, mode=None):
+	"""Word timings need Saaras v4 and any mode except translate."""
+	return model_id == "saaras:v4" and mode != "translate"
 
 
 def stt_supports_keyterms(model_id):

@@ -58,6 +58,13 @@ CONFIG_SPEC = {
 	"sttDiarization": "boolean(default=False)",
 	"sttTimestamps": "boolean(default=False)",
 
+	# Dictate (speech to finished text).
+	"dictateLanguage": "string(default=\"auto\")",
+	"dictateMode": "string(default=\"transcribe\")",
+	"dictatePreset": "string(default=\"clean\")",
+	"dictateShape": "string(default=\"text\")",
+	"dictateVocabulary": "string(default=\"\")",
+
 	# Translation defaults.
 	"translateModel": "string(default=\"%s\")" % constants.DEFAULT_TRANSLATE_MODEL,
 	"translateSourceLang": "string(default=\"auto\")",
